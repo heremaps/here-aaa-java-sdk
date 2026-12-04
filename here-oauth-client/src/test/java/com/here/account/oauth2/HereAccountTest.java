@@ -1119,4 +1119,41 @@ public class HereAccountTest extends AbstractCredentialTezt {
         List<String> actualResource = capturedParams.get(0).get("resource");
         assertEquals("resource not propagated to auto-refresh request", resources, actualResource);
     }
+
+    @Test
+    public void testRequestAutoRefreshingToken_propagatesAuthorizationDetails() throws Exception {
+        HttpProvider httpProvider = Mockito.mock(HttpProvider.class);
+        HttpProvider.HttpResponse response = Mockito.mock(HttpProvider.HttpResponse.class);
+        Mockito.when(response.getStatusCode()).thenReturn(200);
+        Mockito.when(response.getResponseBody()).thenAnswer(invocation ->
+                new ByteArrayInputStream("{\"access_token\":\"token\",\"expires_in\":3600}"
+                        .getBytes(StandardCharsets.UTF_8)));
+        Mockito.when(httpProvider.execute(Mockito.any())).thenReturn(response);
+        Mockito.when(httpProvider.getRequest(Mockito.any(HttpProvider.HttpRequestAuthorizer.class),
+                Mockito.anyString(), Mockito.anyString(), Mockito.anyMap()))
+                .thenReturn(Mockito.mock(HttpProvider.HttpRequest.class));
+
+        Clock clock = Mockito.mock(Clock.class);
+        ClientAuthorizationRequestProvider credentials = Mockito.mock(ClientAuthorizationRequestProvider.class);
+        Mockito.when(credentials.getClock()).thenReturn(clock);
+        Mockito.when(credentials.getTokenEndpointUrl()).thenReturn("https://example.com/oauth2/token");
+        Mockito.when(credentials.getHttpMethod()).thenReturn(HttpConstants.HttpMethods.POST);
+        Mockito.when(credentials.getClientAuthorizer()).thenReturn(new NoAuthorizer());
+        TokenEndpoint endpoint = HereAccount.getTokenEndpoint(httpProvider, credentials);
+        ClientCredentialsGrantRequest request = new ClientCredentialsGrantRequest().setAuthorizationDetails(
+                Collections.singletonList(new AuthorizationDetailRequest().setType("decision")
+                        .setServiceId("data").setAction("read")
+                        .setResource("hrn:here:cda:us-east-1:my:dataset").setForwardPolicyNames(true)));
+
+        try (Fresh<AccessTokenResponse> fresh = endpoint.requestAutoRefreshingToken(request)) {
+            assertEquals("token", fresh.get().getAccessToken());
+            org.mockito.ArgumentCaptor<Runnable> refresh = org.mockito.ArgumentCaptor.forClass(Runnable.class);
+            Mockito.verify(clock).schedule(Mockito.any(), refresh.capture(), Mockito.anyLong());
+            refresh.getValue().run();
+            assertEquals("token", fresh.get().getAccessToken());
+        }
+        Mockito.verify(httpProvider, times(2)).getRequest(Mockito.any(HttpProvider.HttpRequestAuthorizer.class),
+                Mockito.eq("POST"), Mockito.eq("https://example.com/oauth2/token"),
+                Mockito.eq(request.toFormParams()));
+    }
 }

@@ -65,6 +65,8 @@ public abstract class AccessTokenRequest implements OlpHttpMessage {
      * which also aligns with RFC 8707 §2.
      */
     protected static final String RESOURCE_FORM = "resource";
+
+    protected static final String AUTHORIZATION_DETAILS_FORM = "authorization_details";
     
     private final String grantType;
 
@@ -79,6 +81,7 @@ public abstract class AccessTokenRequest implements OlpHttpMessage {
 
     private String scope;
     private List<String> resource;
+    private List<AuthorizationDetailRequest> authorizationDetails;
     private transient Map<String, String> additionalHeaders = null;
     private transient String correlationId = null;
     
@@ -212,7 +215,10 @@ public abstract class AccessTokenRequest implements OlpHttpMessage {
     public String toJson() {
         return "{\"" + GRANT_TYPE_JSON + "\":\"" + getGrantType() + "\""
             + (null != expiresIn ? ",\"" + EXPIRES_IN_JSON + "\":" + expiresIn : "")
-            + ",\"" + SCOPE_JSON + "\":\"" + getScope() + "\"}";
+            + ",\"" + SCOPE_JSON + "\":\"" + getScope() + "\""
+            + (null != authorizationDetails ? ",\"authorizationDetails\":"
+                + new JacksonSerializer().objectToJson(authorizationDetails) : "")
+            + "}";
     }
 
     /**
@@ -244,12 +250,48 @@ public abstract class AccessTokenRequest implements OlpHttpMessage {
         return this;
     }
 
+    /**
+     * Get the requested authorization details.
+     *
+     * @return the details, or null if not set
+     */
+    public List<AuthorizationDetailRequest> getAuthorizationDetails() {
+        return authorizationDetails;
+    }
+
+    /**
+     * Request preauthorized access tokens using RFC 9396 authorization details.
+     * Sent as a JSON array in one {@code authorization_details} form parameter,
+     * with snake_case entry names (for example, {@code service_id}).
+     * Null omits the parameter; an empty list sends an empty JSON array.
+     *
+     * <p>The server allows at most five details. An {@code external} detail must
+     * be the only entry. Requests containing {@code decision} or
+     * {@code authorization} details are limited to two per minute per identity
+     * by default. These constraints are validated by the server.
+     *
+     * @param authorizationDetails requested details, or null to omit
+     * @return this
+     */
+    public AccessTokenRequest setAuthorizationDetails(List<AuthorizationDetailRequest> authorizationDetails) {
+        this.authorizationDetails = authorizationDetails;
+        return this;
+    }
+
     public Map<String, List<String>> toFormParams() {
         Map<String, List<String>> formParams = new HashMap<String, List<String>>();
         addFormParam(formParams, GRANT_TYPE_FORM, getGrantType());
         addFormParam(formParams, EXPIRES_IN_FORM, getExpiresIn());
         addFormParam(formParams, SCOPE_FORM, getScope());
         addFormParams(formParams, RESOURCE_FORM, getResource());
+        if (null != authorizationDetails) {
+            List<Map<String, Object>> details = new ArrayList<>();
+            for (AuthorizationDetailRequest detail : authorizationDetails) {
+                details.add(detail.toFormValue());
+            }
+            addFormParam(formParams, AUTHORIZATION_DETAILS_FORM,
+                    new JacksonSerializer().objectToJson(details));
+        }
         return formParams;
     }
 

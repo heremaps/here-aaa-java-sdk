@@ -192,6 +192,41 @@ You can also use one of the proxy options to getAccessToken
 
 If you want move advanced options, you can provide your own HttpProvider `HereAccessTokenProvider.builder().setHttpProvider(<httpProvider>).build();`
 
+Preauthorized Access Tokens
+--------------------------
+
+Request preauthorized tokens by supplying authorization details:
+
+```java
+AuthorizationDetailRequest decision = new AuthorizationDetailRequest()
+        .setType("decision")
+        .setServiceId("data")
+        .setAction("read")
+        .setResource("hrn:here:cda:us-east-1:my:dataset")
+        .setForwardPolicyNames(true);
+try (HereAccessTokenProvider accessTokens = HereAccessTokenProvider.builder()
+        .setAuthorizationDetails(java.util.Collections.singletonList(decision))
+        .build()) {
+    String accessToken = accessTokens.getAccessToken();
+}
+```
+
+`AuthorizationDetailRequest` is in `com.here.account.oauth2`. The details are retained
+when tokens are refreshed and work with both OAuth 1.0 and `private_key_jwt` authentication.
+They can also be set directly on an `AccessTokenRequest` passed to `TokenEndpoint`.
+JSON serialization uses `authorizationDetails` and camelCase entry names, as in the
+API's JSON schema. The SDK's token transport uses form encoding: `authorization_details`
+contains a JSON array with snake_case entry names (`service_id`, `forward_policy_names`).
+Existing requests omit the parameter unless details are explicitly supplied.
+
+With type `decision`, all requested decisions must allow access or the server rejects
+the token request with HTTP 403; the resulting token is restricted to those decisions.
+Type `authorization` includes allowed decisions without restricting other access.
+Type `external` scopes the token to realm-level subscription entitlements.
+The server allows at most five details, or a single detail for type `external`.
+Requests with `decision` or `authorization` details are limited to two per minute per
+identity by default; reuse the provider's default cached, automatically refreshed tokens.
+
 OAuth 2.1 private_key_jwt Authentication
 ----------------------------------------
 
