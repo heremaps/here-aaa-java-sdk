@@ -47,7 +47,7 @@ public class HereAccessTokenProviderFromRunAsIdFileProviderTest {
     
     @Before
     public void setUp() throws IOException {
-        String prefix = UUID.randomUUID().toString();
+        String prefix = "access token # " + UUID.randomUUID();
         String suffix = null;
         file = File.createTempFile(prefix, suffix);
 
@@ -61,7 +61,7 @@ public class HereAccessTokenProviderFromRunAsIdFileProviderTest {
         clientAuthorizationRequestProvider = 
                 new FromRunAsIdFileProvider(
                         new SettableSystemClock(),
-                        "file://" + file.getAbsolutePath());
+                        file.toURI().toString());
 
 
     }

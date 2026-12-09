@@ -17,6 +17,7 @@ package com.here.account.auth.provider;
 
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeTrue;
 
 import com.here.account.http.HttpProvider;
 import com.here.account.http.HttpConstants.HttpMethods;
@@ -26,18 +27,23 @@ import com.here.account.util.Clock;
 import com.here.account.util.SettableSystemClock;
 import org.junit.Rule;
 import org.junit.Test;
-import org.junit.rules.TestName;
+import org.junit.rules.TemporaryFolder;
 import org.mockito.Mockito;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
+import java.util.Set;
 
 public class FromRunAsIdFileProviderTest {
     @Rule
-    public TestName testName = new TestName();
+    public TemporaryFolder temporaryFolder = new TemporaryFolder();
 
 
     String expectedTokenEndpointUrl = "file:///dev/shm/identity/access-token";
@@ -57,24 +63,31 @@ public class FromRunAsIdFileProviderTest {
     
     @Test
     public void test_IdentityAuthorizationFileProvider() throws IOException {
-        File file = File.createTempFile(testName.getMethodName(), "");
-        file.deleteOnExit();
-        String tokenUrl = FILE_URL_START + file.getAbsolutePath();
+        File file = temporaryFolder.newFile("access token #1.json");
+        String tokenUrl = file.toURI().toString();
         provider = new FromRunAsIdFileProvider(new SettableSystemClock(), tokenUrl);
         this.expectedTokenEndpointUrl = tokenUrl;
         verifyExpected(provider);
     }
 
     @Test
-    public void test_fileDoesNotExist() throws IOException {
-        String testMethodName = testName.getMethodName();
-        File file = new File(UUID.randomUUID().toString());
-        String tokenUrl = FILE_URL_START + file.getAbsolutePath();
+    public void test_PathUri() throws IOException {
+        File file = temporaryFolder.newFile("access token #2.json");
+        String tokenUrl = file.toPath().toUri().toString();
+        provider = new FromRunAsIdFileProvider(new SettableSystemClock(), tokenUrl);
+        this.expectedTokenEndpointUrl = tokenUrl;
+        verifyExpected(provider);
+    }
+
+    @Test
+    public void test_fileDoesNotExist() {
+        File file = new File(temporaryFolder.getRoot(), "missing.json");
+        String tokenUrl = file.toURI().toString();
         provider = new FromRunAsIdFileProvider(new SettableSystemClock(), tokenUrl);
         this.expectedTokenEndpointUrl = tokenUrl;
         try {
             verifyExpected(provider);
-            fail(testMethodName + "() should have thrown an exception, but didn't");
+            fail("Expected an exception for a missing file");
         } catch (RequestProviderException e) {
             assertTrue(e.getMessage().contains("does not exist"));
         }
@@ -82,34 +95,43 @@ public class FromRunAsIdFileProviderTest {
 
     @Test
     public void test_fileIsNotReadable() throws IOException {
-        String testMethodName = testName.getMethodName();
-        File file = File.createTempFile(testMethodName, "");
-        file.deleteOnExit();
-        file.setReadable(false);
-        String tokenUrl = FILE_URL_START + file.getAbsolutePath();
+        File file = temporaryFolder.newFile("unreadable.json");
+        Path path = file.toPath();
+        assumeTrue("The filesystem must support POSIX permissions",
+                Files.getFileAttributeView(path, PosixFileAttributeView.class) != null);
+        Set<PosixFilePermission> originalPermissions = Files.getPosixFilePermissions(path);
+        Set<PosixFilePermission> unreadablePermissions = EnumSet.noneOf(PosixFilePermission.class);
+        unreadablePermissions.addAll(originalPermissions);
+        unreadablePermissions.remove(PosixFilePermission.OWNER_READ);
+        unreadablePermissions.remove(PosixFilePermission.GROUP_READ);
+        unreadablePermissions.remove(PosixFilePermission.OTHERS_READ);
+        String tokenUrl = file.toURI().toString();
         provider = new FromRunAsIdFileProvider(new SettableSystemClock(), tokenUrl);
         this.expectedTokenEndpointUrl = tokenUrl;
         try {
-            verifyExpected(provider);
-            fail(testMethodName + "() should have thrown an exception, but didn't");
-        } catch (RequestProviderException e) {
-            assertTrue(e.getMessage().contains("is not readable"));
+            Files.setPosixFilePermissions(path, unreadablePermissions);
+            assumeTrue("The current user must not bypass file read permissions", !file.canRead());
+            try {
+                verifyExpected(provider);
+                fail("Expected an exception for an unreadable file");
+            } catch (RequestProviderException e) {
+                assertTrue(e.getMessage().contains("is not readable"));
+            }
+        } finally {
+            Files.setPosixFilePermissions(path, originalPermissions);
         }
     }
 
 
 
-    static final String FILE_URL_START = "file://";
-
     @Test
     public void test_inchain() throws IOException {
         Clock clock = new SettableSystemClock();
-        File file = new File(UUID.randomUUID().toString());
-        String tokenUrl = FILE_URL_START + file.getAbsolutePath();
+        File file = new File(temporaryFolder.getRoot(), "missing.json");
+        String tokenUrl = file.toURI().toString();
         provider = new FromRunAsIdFileProvider(clock, tokenUrl);
-        File file2 = File.createTempFile(testName.getMethodName(), "");
-        file2.deleteOnExit();
-        String tokenUrl2 = FILE_URL_START + file2.getAbsolutePath();
+        File file2 = temporaryFolder.newFile("access token.json");
+        String tokenUrl2 = file2.toURI().toString();
         ClientAuthorizationRequestProvider provider2 = new FromRunAsIdFileProvider(clock, tokenUrl2);
         ClientAuthorizationRequestProvider providerChain = new ClientAuthorizationProviderChain(provider, provider2);
         this.expectedTokenEndpointUrl = tokenUrl2;
