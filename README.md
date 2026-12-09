@@ -195,7 +195,8 @@ If you want move advanced options, you can provide your own HttpProvider `HereAc
 Preauthorized Access Tokens
 --------------------------
 
-Request preauthorized tokens by supplying authorization details:
+Request preauthorized tokens through `HereAccount` by setting authorization details
+on the token request, just like other optional request parameters:
 
 ```java
 AuthorizationDetailRequest decision = new AuthorizationDetailRequest()
@@ -204,22 +205,35 @@ AuthorizationDetailRequest decision = new AuthorizationDetailRequest()
         .setAction("read")
         .setResource("hrn:here:cda:us-east-1:my:dataset")
         .setForwardPolicyNames(true);
-try (HereAccessTokenProvider accessTokens = HereAccessTokenProvider.builder()
-        .setAuthorizationDetails(java.util.Collections.singletonList(decision))
-        .build()) {
-    String accessToken = accessTokens.getAccessToken();
+ClientAuthorizationRequestProvider credentials =
+        ClientAuthorizationProviderChain.getNewDefaultClientCredentialsProviderChain(new SettableSystemClock());
+try (ApacheHttpClientProvider httpProvider = ApacheHttpClientProvider.builder().build()) {
+    TokenEndpoint endpoint = HereAccount.getTokenEndpoint(httpProvider, credentials);
+    AccessTokenRequest request = credentials.getNewAccessTokenRequest()
+            .setAuthorizationDetails(java.util.Collections.singletonList(decision));
+    AccessTokenResponse response = endpoint.requestToken(request);
+    String accessToken = response.getAccessToken();
+    java.util.List<AuthorizationDetailResponse> returnedDetails = response.getAuthorizationDetails();
+
+    // Generate a new request on each refresh, including a fresh JWT assertion when applicable.
+    try (Fresh<AccessTokenResponse> tokens = endpoint.requestAutoRefreshingToken(() ->
+            credentials.getNewAccessTokenRequest()
+                    .setAuthorizationDetails(java.util.Collections.singletonList(decision)))) {
+        String freshAccessToken = tokens.get().getAccessToken();
+    }
 }
 ```
 
 `AuthorizationDetailRequest` is in `com.here.account.oauth2`. The details are retained
 when tokens are refreshed and work with both OAuth 1.0 and `private_key_jwt` authentication.
-They can also be set directly on an `AccessTokenRequest` passed to `TokenEndpoint`.
+Use `AccessTokenRequest` with the `TokenEndpoint` obtained from `HereAccount`;
+`HereAccessTokenProvider.Builder` does not expose optional token-request parameters.
 JSON serialization uses `authorizationDetails` and camelCase entry names, as in the
 API's JSON schema. The SDK's token transport uses form encoding: `authorization_details`
 contains a JSON array with snake_case entry names (`service_id`, `forward_policy_names`).
 Existing requests omit the parameter unless details are explicitly supplied.
 
-Read returned details through `accessTokens.getAccessTokenResponse().getAuthorizationDetails()`.
+Read returned details through `response.getAuthorizationDetails()`.
 This returns a list of `AuthorizationDetailResponse` entries, or `null` when the server
 omits the field. Each entry exposes the type, service ID and alias, action, resource,
 policy names, and allowed subresources. Unlike the request's boolean flag,
@@ -233,7 +247,7 @@ Type `authorization` includes allowed decisions without restricting other access
 Type `external` scopes the token to realm-level subscription entitlements.
 The server allows at most five details, or a single detail for type `external`.
 Requests with `decision` or `authorization` details are limited to two per minute per
-identity by default; reuse the provider's default cached, automatically refreshed tokens.
+identity by default; reuse tokens or use `TokenEndpoint.requestAutoRefreshingToken(...)`.
 
 OAuth 2.1 private_key_jwt Authentication
 ----------------------------------------

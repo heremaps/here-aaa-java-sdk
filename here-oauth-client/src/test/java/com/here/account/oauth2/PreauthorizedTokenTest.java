@@ -28,7 +28,7 @@ import static org.mockito.Mockito.*;
 
 @RunWith(Parameterized.class)
 public class PreauthorizedTokenTest {
-    @Parameterized.Parameters(name = "jwt={0}, alwaysRequestNewToken={1}")
+    @Parameterized.Parameters(name = "jwt={0}, autoRefreshing={1}")
     public static Collection<Object[]> modes() {
         return Arrays.asList(new Object[][] {
                 {false, false}, {false, true}, {true, false}, {true, true}
@@ -36,7 +36,7 @@ public class PreauthorizedTokenTest {
     }
 
     private final boolean jwt;
-    private final boolean alwaysRequestNewToken;
+    private final boolean autoRefreshing;
     private HttpProvider httpProvider;
     private ClientAuthorizationRequestProvider credentials;
     private Clock clock;
@@ -49,9 +49,9 @@ public class PreauthorizedTokenTest {
     @Captor
     private ArgumentCaptor<Map<String, List<String>>> formCaptor;
 
-    public PreauthorizedTokenTest(boolean jwt, boolean alwaysRequestNewToken) {
+    public PreauthorizedTokenTest(boolean jwt, boolean autoRefreshing) {
         this.jwt = jwt;
-        this.alwaysRequestNewToken = alwaysRequestNewToken;
+        this.autoRefreshing = autoRefreshing;
     }
 
     @Before
@@ -87,18 +87,23 @@ public class PreauthorizedTokenTest {
 
     @Test
     public void sendsDetailsOnEveryNewOrRefreshedRequest() throws Exception {
-        try (HereAccessTokenProvider provider = builder().setAuthorizationDetails(details).build()) {
-            assertTokenResponse(provider.getAccessTokenResponse());
-            if (alwaysRequestNewToken) {
-                assertTokenResponse(provider.getAccessTokenResponse());
-            } else {
-                assertTokenResponse(provider.getAccessTokenResponse());
+        TokenEndpoint endpoint = HereAccount.getTokenEndpoint(httpProvider, credentials);
+        if (autoRefreshing) {
+            try (Fresh<AccessTokenResponse> fresh = endpoint.requestAutoRefreshingToken(() ->
+                    credentials.getNewAccessTokenRequest().setAuthorizationDetails(details))) {
+                assertTokenResponse(fresh.get());
+                assertTokenResponse(fresh.get());
                 verify(httpProvider, times(1)).execute(any(HttpProvider.HttpRequest.class));
                 ArgumentCaptor<Runnable> refresh = ArgumentCaptor.forClass(Runnable.class);
                 verify(clock).schedule(any(), refresh.capture(), anyLong());
                 refresh.getValue().run();
-                assertTokenResponse(provider.getAccessTokenResponse());
+                assertTokenResponse(fresh.get());
             }
+        } else {
+            assertTokenResponse(endpoint.requestToken(
+                    credentials.getNewAccessTokenRequest().setAuthorizationDetails(details)));
+            assertTokenResponse(endpoint.requestToken(
+                    credentials.getNewAccessTokenRequest().setAuthorizationDetails(details)));
         }
         verifyForms(2, true);
         verify(credentials, times(2)).getNewAccessTokenRequest();
@@ -112,28 +117,17 @@ public class PreauthorizedTokenTest {
 
     @Test
     public void leavesExistingRequestsUnchangedWhenNotConfigured() throws Exception {
-        try (HereAccessTokenProvider provider = builder().build()) {
-            assertEquals("preauthorized-token", provider.getAccessToken());
+        TokenEndpoint endpoint = HereAccount.getTokenEndpoint(httpProvider, credentials);
+        if (autoRefreshing) {
+            try (Fresh<AccessTokenResponse> fresh = endpoint.requestAutoRefreshingToken(
+                    () -> credentials.getNewAccessTokenRequest())) {
+                assertEquals("preauthorized-token", fresh.get().getAccessToken());
+            }
+        } else {
+            assertEquals("preauthorized-token",
+                    endpoint.requestToken(credentials.getNewAccessTokenRequest()).getAccessToken());
         }
         verifyForms(1, false);
-    }
-
-    @Test
-    public void preservesDetailsFromCustomCredentialProvider() throws Exception {
-        AccessTokenRequest request = (jwt
-                ? new ClientAssertionCredentialsGrantRequest("custom-assertion")
-                : new ClientCredentialsGrantRequest()).setAuthorizationDetails(details);
-        when(credentials.getNewAccessTokenRequest()).thenReturn(request);
-        try (HereAccessTokenProvider provider = builder().build()) {
-            assertEquals("preauthorized-token", provider.getAccessToken());
-        }
-        verifyForms(1, true);
-    }
-
-    private HereAccessTokenProvider.Builder builder() {
-        return HereAccessTokenProvider.builder().setHttpProvider(httpProvider)
-                .setClientAuthorizationRequestProvider(credentials)
-                .setAlwaysRequestNewToken(alwaysRequestNewToken);
     }
 
     private void assertTokenResponse(AccessTokenResponse response) {

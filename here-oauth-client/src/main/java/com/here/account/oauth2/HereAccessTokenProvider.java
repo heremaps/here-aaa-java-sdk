@@ -17,7 +17,6 @@ package com.here.account.oauth2;
 
 import java.io.Closeable;
 import java.io.IOException;
-import java.util.List;
 import java.util.function.Supplier;
 
 import com.here.account.auth.provider.ClientAuthorizationProviderChain;
@@ -29,7 +28,6 @@ import com.here.account.util.Clock;
 import com.here.account.util.JacksonSerializer;
 import com.here.account.util.Serializer;
 import com.here.account.util.SettableSystemClock;
-import org.apache.http.HttpHost;
 
 /**
  * An implementation that provides HERE Access Tokens, by accessing HERE Account 
@@ -115,7 +113,6 @@ public class HereAccessTokenProvider implements AccessTokenSupplier, Closeable, 
         private String scheme;
         private String proxyUsername;
         private String proxyPassword;
-        private List<AuthorizationDetailRequest> authorizationDetails;
 
         private Builder() {
         }
@@ -160,20 +157,6 @@ public class HereAccessTokenProvider implements AccessTokenSupplier, Closeable, 
          */
         public Builder setAlwaysRequestNewToken(boolean alwaysRequestNewToken) {
             this.alwaysRequestNewToken = alwaysRequestNewToken;
-            return this;
-        }
-
-        /**
-         * Request preauthorized tokens. The details are applied to every token
-         * request, including automatic refreshes, for either authentication mode.
-         * Null preserves any details supplied by the credential provider.
-         *
-         * @param authorizationDetails requested authorization details
-         * @return this Builder
-         * @see AccessTokenRequest#setAuthorizationDetails(List)
-         */
-        public Builder setAuthorizationDetails(List<AuthorizationDetailRequest> authorizationDetails) {
-            this.authorizationDetails = authorizationDetails;
             return this;
         }
 
@@ -282,8 +265,7 @@ public class HereAccessTokenProvider implements AccessTokenSupplier, Closeable, 
                     httpProvider,
                     doCloseHttpProvider,
                     alwaysRequestNewToken,
-                    retryPolicy,
-                    authorizationDetails);
+                    retryPolicy);
         }
     }
 
@@ -298,19 +280,12 @@ public class HereAccessTokenProvider implements AccessTokenSupplier, Closeable, 
     private HereAccessTokenProvider(
             Serializer serializer,
             ClientAuthorizationRequestProvider credentials, HttpProvider httpProvider,
-            boolean doCloseHttpProvider, boolean alwaysRequestNewToken, RetryPolicy retryPolicy,
-            List<AuthorizationDetailRequest> authorizationDetails) {
+            boolean doCloseHttpProvider, boolean alwaysRequestNewToken, RetryPolicy retryPolicy) {
         this.serializer = serializer;
         this.httpProvider = httpProvider;
         this.doCloseHttpProvider = doCloseHttpProvider;
         this.tokenEndpoint = HereAccount.getTokenEndpoint(httpProvider, credentials, this.serializer, retryPolicy);
-        this.accessTokenRequestSupplier = () -> {
-            AccessTokenRequest request = credentials.getNewAccessTokenRequest();
-            if (null != authorizationDetails) {
-                request.setAuthorizationDetails(authorizationDetails);
-            }
-            return request;
-        };
+        this.accessTokenRequestSupplier = credentials::getNewAccessTokenRequest;
         if (alwaysRequestNewToken) {
             // always request a new token
             this.fresh = null;
