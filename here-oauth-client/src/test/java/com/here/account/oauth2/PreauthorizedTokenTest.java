@@ -67,9 +67,10 @@ public class PreauthorizedTokenTest {
         when(response.getResponseBody()).thenAnswer(invocation ->
                 new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8)));
         when(httpProvider.execute(any(HttpProvider.HttpRequest.class))).thenReturn(response);
+        HttpProvider.HttpRequest request = mock(HttpProvider.HttpRequest.class);
         when(httpProvider.getRequest(any(HttpProvider.HttpRequestAuthorizer.class),
                 anyString(), anyString(), org.mockito.Matchers.<Map<String, List<String>>>any()))
-                .thenReturn(mock(HttpProvider.HttpRequest.class));
+                .thenReturn(request);
 
         clock = mock(Clock.class);
         when(clock.currentTimeMillis()).thenAnswer(invocation -> System.currentTimeMillis());
@@ -87,16 +88,16 @@ public class PreauthorizedTokenTest {
     @Test
     public void sendsDetailsOnEveryNewOrRefreshedRequest() throws Exception {
         try (HereAccessTokenProvider provider = builder().setAuthorizationDetails(details).build()) {
-            assertEquals("preauthorized-token", provider.getAccessToken());
+            assertTokenResponse(provider.getAccessTokenResponse());
             if (alwaysRequestNewToken) {
-                assertEquals("preauthorized-token", provider.getAccessToken());
+                assertTokenResponse(provider.getAccessTokenResponse());
             } else {
-                assertEquals("preauthorized-token", provider.getAccessToken());
+                assertTokenResponse(provider.getAccessTokenResponse());
                 verify(httpProvider, times(1)).execute(any(HttpProvider.HttpRequest.class));
                 ArgumentCaptor<Runnable> refresh = ArgumentCaptor.forClass(Runnable.class);
                 verify(clock).schedule(any(), refresh.capture(), anyLong());
                 refresh.getValue().run();
-                assertEquals("preauthorized-token", provider.getAccessToken());
+                assertTokenResponse(provider.getAccessTokenResponse());
             }
         }
         verifyForms(2, true);
@@ -133,6 +134,17 @@ public class PreauthorizedTokenTest {
         return HereAccessTokenProvider.builder().setHttpProvider(httpProvider)
                 .setClientAuthorizationRequestProvider(credentials)
                 .setAlwaysRequestNewToken(alwaysRequestNewToken);
+    }
+
+    private void assertTokenResponse(AccessTokenResponse response) {
+        assertEquals("preauthorized-token", response.getAccessToken());
+        assertEquals(1, response.getAuthorizationDetails().size());
+        AuthorizationDetailResponse detail = response.getAuthorizationDetails().get(0);
+        assertEquals("decision", detail.getType());
+        assertEquals("data", detail.getServiceId());
+        assertEquals("read", detail.getAction());
+        assertEquals("hrn:here:cda:us-east-1:my:dataset", detail.getResource());
+        assertEquals(Collections.singletonList("Policy1"), detail.getForwardPolicyNames());
     }
 
     private void verifyForms(int count, boolean hasDetails) throws Exception {

@@ -15,9 +15,12 @@
  */
 package com.here.account.oauth2;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.here.account.olp.OlpHttpMessage;
 import com.here.account.util.RefreshableResponseProvider.ExpiringResponse;
+
+import java.util.List;
 
 /**
  * Represents a parsed response received from an OAuth2.0 token endpoint. See the OAuth2.0 
@@ -81,6 +84,10 @@ public class AccessTokenResponse implements ExpiringResponse, OlpHttpMessage {
     @JsonProperty("scope")
     private final String scope;
 
+    @JsonProperty("authorization_details")
+    @JsonAlias("authorizationDetails")
+    private final List<AuthorizationDetailResponse> authorizationDetails;
+
     public AccessTokenResponse() {
         this(null, null, null, null, null, null);
     }
@@ -93,6 +100,23 @@ public class AccessTokenResponse implements ExpiringResponse, OlpHttpMessage {
 
     public AccessTokenResponse(String accessToken, String tokenType, Long expiresIn,
                                String refreshToken, String idToken, String scope) {
+        this(accessToken, tokenType, expiresIn, refreshToken, idToken, scope, null);
+    }
+
+    /**
+     * Construct a token response including its authorization details.
+     *
+     * @param accessToken the issued access token
+     * @param tokenType the token type, for example {@code bearer}
+     * @param expiresIn seconds until expiration
+     * @param refreshToken the refresh token, if any
+     * @param idToken the ID token, if any
+     * @param scope the assigned scope, if any
+     * @param authorizationDetails returned authorization details, or null if absent
+     */
+    public AccessTokenResponse(String accessToken, String tokenType, Long expiresIn,
+                               String refreshToken, String idToken, String scope,
+                               List<AuthorizationDetailResponse> authorizationDetails) {
         this.accessToken = accessToken;
         this.tokenType = tokenType;
         this.expiresIn = expiresIn;
@@ -100,6 +124,7 @@ public class AccessTokenResponse implements ExpiringResponse, OlpHttpMessage {
         this.startTimeMilliseconds = System.currentTimeMillis();
         this.idToken = idToken;
         this.scope = scope;
+        this.authorizationDetails = authorizationDetails;
     }
 
     /**
@@ -203,4 +228,16 @@ public class AccessTokenResponse implements ExpiringResponse, OlpHttpMessage {
      * @return  null, openId or project scope
      */
     public String getScope() { return scope; }
+
+    /**
+     * Get the authorization details returned with the access token.
+     * If any detail is of type {@code decision}, the token is restricted to
+     * those decisions. A single {@code external} detail restricts the token to
+     * realm-level subscriptions.
+     *
+     * @return the returned authorization details, or null if absent
+     */
+    public List<AuthorizationDetailResponse> getAuthorizationDetails() {
+        return authorizationDetails;
+    }
 }

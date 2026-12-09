@@ -219,6 +219,14 @@ API's JSON schema. The SDK's token transport uses form encoding: `authorization_
 contains a JSON array with snake_case entry names (`service_id`, `forward_policy_names`).
 Existing requests omit the parameter unless details are explicitly supplied.
 
+Read returned details through `accessTokens.getAccessTokenResponse().getAuthorizationDetails()`.
+This returns a list of `AuthorizationDetailResponse` entries, or `null` when the server
+omits the field. Each entry exposes the type, service ID and alias, action, resource,
+policy names, and allowed subresources. Unlike the request's boolean flag,
+`getForwardPolicyNames()` on a response entry returns a list of policy names.
+Response parsing accepts both snake_case and camelCase authorization-detail names;
+serialization uses snake_case, consistent with the token response fields.
+
 With type `decision`, all requested decisions must allow access or the server rejects
 the token request with HTTP 403; the resulting token is restricted to those decisions.
 Type `authorization` includes allowed decisions without restricting other access.
