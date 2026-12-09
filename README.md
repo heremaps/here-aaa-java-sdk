@@ -249,6 +249,27 @@ The server allows at most five details, or a single detail for type `external`.
 Requests with `decision` or `authorization` details are limited to two per minute per
 identity by default; reuse tokens or use `TokenEndpoint.requestAutoRefreshingToken(...)`.
 
+Live preauthorization tests
+--------------------------
+
+`PreauthorizedTokenIT` makes real requests through `HereAccount`, using the shared
+integration-test credentials (`~/.here/credentials.properties`, `-DhereCredentialsFile`,
+or `here.token.endpoint.url`, `here.access.key.id`, and `here.access.key.secret`).
+Supply an existing service/action and two resources: one allowed by a named policy
+for the test identity and one denied. The tests verify token issuance and returned
+authorization details, including forwarded policy names, and HTTP 403 for the denied
+decision. They skip when their fixture properties are absent; with fixtures configured,
+authentication, transport, and service errors fail the tests.
+
+```shell
+mvn -pl here-oauth-client -Dit.test=PreauthorizedTokenIT -Dskip.unit.tests=true -Dhere.preauthorized.serviceId=<service-id-or-alias> -Dhere.preauthorized.action=<action> -Dhere.preauthorized.allowedResource=<allowed-resource-hrn> -Dhere.preauthorized.deniedResource=<denied-resource-hrn> verify
+```
+
+The class makes two preauthorization requests. Wait at least a minute between runs
+and avoid concurrent preauthorization requests for the same identity to respect the
+default two-requests-per-minute limit. These tests do not create or modify policies
+or resources and do not print access tokens.
+
 OAuth 2.1 private_key_jwt Authentication
 ----------------------------------------
 
