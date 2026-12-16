@@ -76,7 +76,7 @@ public class AccessTokenResponse implements ExpiringResponse, OlpHttpMessage {
     private transient String correlationId;
 
     /**
-     * Requested scope of the access token. Supported scope-types are openId or project.
+     * Scope granted to the access token, as returned by the authorization server.
      */
     @JsonProperty("scope")
     private final String scope;
@@ -199,8 +199,9 @@ public class AccessTokenResponse implements ExpiringResponse, OlpHttpMessage {
     }
 
     /**
-     * Scope the token has access to.
-     * @return  null, openId or project scope
+     * Scope granted to the token, as returned by the authorization server.
+     *
+     * @return the granted scope, or null if the response did not include one
      */
     public String getScope() { return scope; }
 }
