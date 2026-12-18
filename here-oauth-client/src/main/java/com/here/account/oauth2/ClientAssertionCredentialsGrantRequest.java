@@ -91,4 +91,14 @@ public class ClientAssertionCredentialsGrantRequest extends AccessTokenRequest {
         super.setResource(resource);
         return this;
     }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public ClientAssertionCredentialsGrantRequest setAuthorizationDetails(
+            List<AuthorizationDetailRequest> authorizationDetails) {
+        super.setAuthorizationDetails(authorizationDetails);
+        return this;
+    }
 }

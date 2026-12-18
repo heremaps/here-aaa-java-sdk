@@ -192,6 +192,84 @@ You can also use one of the proxy options to getAccessToken
 
 If you want move advanced options, you can provide your own HttpProvider `HereAccessTokenProvider.builder().setHttpProvider(<httpProvider>).build();`
 
+Preauthorized Access Tokens
+--------------------------
+
+Request preauthorized tokens through `HereAccount` by setting authorization details
+on the token request, just like other optional request parameters:
+
+```java
+AuthorizationDetailRequest decision = new AuthorizationDetailRequest()
+        .setType("decision")
+        .setServiceId("data")
+        .setAction("read")
+        .setResource("hrn:here:cda:us-east-1:my:dataset")
+        .setForwardPolicyNames(true);
+ClientAuthorizationRequestProvider credentials =
+        ClientAuthorizationProviderChain.getNewDefaultClientCredentialsProviderChain(new SettableSystemClock());
+try (ApacheHttpClientProvider httpProvider = ApacheHttpClientProvider.builder().build()) {
+    TokenEndpoint endpoint = HereAccount.getTokenEndpoint(httpProvider, credentials);
+    AccessTokenRequest request = credentials.getNewAccessTokenRequest()
+            .setAuthorizationDetails(java.util.Collections.singletonList(decision));
+    AccessTokenResponse response = endpoint.requestToken(request);
+    String accessToken = response.getAccessToken();
+    java.util.List<AuthorizationDetailResponse> returnedDetails = response.getAuthorizationDetails();
+
+    // Generate a new request on each refresh, including a fresh JWT assertion when applicable.
+    try (Fresh<AccessTokenResponse> tokens = endpoint.requestAutoRefreshingToken(() ->
+            credentials.getNewAccessTokenRequest()
+                    .setAuthorizationDetails(java.util.Collections.singletonList(decision)))) {
+        String freshAccessToken = tokens.get().getAccessToken();
+    }
+}
+```
+
+`AuthorizationDetailRequest` is in `com.here.account.oauth2`. The details are retained
+when tokens are refreshed and work with both OAuth 1.0 and `private_key_jwt` authentication.
+Use `AccessTokenRequest` with the `TokenEndpoint` obtained from `HereAccount`;
+`HereAccessTokenProvider.Builder` does not expose optional token-request parameters.
+JSON serialization uses `authorizationDetails` and camelCase entry names, as in the
+API's JSON schema. The SDK's token transport uses form encoding: `authorization_details`
+contains a JSON array with snake_case entry names (`service_id`, `forward_policy_names`).
+Existing requests omit the parameter unless details are explicitly supplied.
+
+Read returned details through `response.getAuthorizationDetails()`.
+This returns a list of `AuthorizationDetailResponse` entries, or `null` when the server
+omits the field. Each entry exposes the type, service ID and alias, action, resource,
+policy names, and allowed subresources. Unlike the request's boolean flag,
+`getForwardPolicyNames()` on a response entry returns a list of policy names.
+Response parsing accepts both snake_case and camelCase authorization-detail names;
+serialization uses snake_case, consistent with the token response fields.
+
+With type `decision`, all requested decisions must allow access or the server rejects
+the token request with HTTP 403; the resulting token is restricted to those decisions.
+Type `authorization` includes allowed decisions without restricting other access.
+Type `external` scopes the token to realm-level subscription entitlements.
+The server allows at most five details, or a single detail for type `external`.
+Requests with `decision` or `authorization` details are limited to two per minute per
+identity by default; reuse tokens or use `TokenEndpoint.requestAutoRefreshingToken(...)`.
+
+Live preauthorization tests
+--------------------------
+
+`PreauthorizedTokenIT` makes real requests through `HereAccount`, using the shared
+integration-test credentials (`~/.here/credentials.properties`, `-DhereCredentialsFile`,
+or `here.token.endpoint.url`, `here.access.key.id`, and `here.access.key.secret`).
+Supply an existing service/action and two resources: one allowed by a named policy
+for the test identity and one denied. The tests verify token issuance and returned
+authorization details, including forwarded policy names, and HTTP 403 for the denied
+decision. They skip when their fixture properties are absent; with fixtures configured,
+authentication, transport, and service errors fail the tests.
+
+```shell
+mvn -pl here-oauth-client -Dit.test=PreauthorizedTokenIT -Dskip.unit.tests=true -Dhere.preauthorized.serviceId=<service-id-or-alias> -Dhere.preauthorized.action=<action> -Dhere.preauthorized.allowedResource=<allowed-resource-hrn> -Dhere.preauthorized.deniedResource=<denied-resource-hrn> verify
+```
+
+The class makes two preauthorization requests. Wait at least a minute between runs
+and avoid concurrent preauthorization requests for the same identity to respect the
+default two-requests-per-minute limit. These tests do not create or modify policies
+or resources and do not print access tokens.
+
 OAuth 2.1 private_key_jwt Authentication
 ----------------------------------------
 

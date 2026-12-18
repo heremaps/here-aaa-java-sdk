@@ -8,7 +8,7 @@
     <fileSets>
         <fileSet>
             <directory>${project.basedir}/src/main/resources</directory>
-            <outputDirectory>/</outputDirectory>
+            <outputDirectory>.</outputDirectory>
             <includes>
                 <include>README*</include>
                 <include>LICENSE*</include>
@@ -19,7 +19,7 @@
     <dependencySets>
         <!-- include the main here-oauth-client jar artifact -->
         <dependencySet>
-            <outputDirectory>/</outputDirectory>
+            <outputDirectory>.</outputDirectory>
             <useProjectArtifact>false</useProjectArtifact>
             <includes>
                 <include>com.here.account:here-oauth-client</include>
@@ -30,7 +30,7 @@
         </dependencySet>
         <!-- include the dependency jar files -->
         <dependencySet>
-            <outputDirectory>/lib</outputDirectory>
+            <outputDirectory>lib</outputDirectory>
             <useProjectArtifact>false</useProjectArtifact>
             <excludes>
                 <exclude>com.here.account:here-oauth-client:*</exclude>
@@ -54,7 +54,7 @@
         </dependencySet>
         <!-- include the main here-oauth-client-example jar artifact -->
         <dependencySet>
-            <outputDirectory>/examples</outputDirectory>
+            <outputDirectory>examples</outputDirectory>
             <useProjectArtifact>false</useProjectArtifact>
             <includes>
                 <include>com.here.account:here-oauth-client-example:jar</include>

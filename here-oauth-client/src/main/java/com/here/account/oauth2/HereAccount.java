@@ -423,7 +423,7 @@ public class HereAccount {
             }
         }
 
-        private static final String FILE_URL_START = "file://";
+        private static final String FILE_URL_START = "file:";
 
         @Override
         public AccessTokenResponse requestToken(AccessTokenRequest authorizationRequest) 
@@ -567,13 +567,12 @@ public class HereAccount {
         @Override
         public Fresh<AccessTokenResponse> requestAutoRefreshingToken(AccessTokenRequest request) 
                 throws AccessTokenException, RequestExecutionException, ResponseParsingException {
-            return requestAutoRefreshingToken(() -> {
-                        return new ClientCredentialsGrantRequest()
+            return requestAutoRefreshingToken(() -> new ClientCredentialsGrantRequest()
                                 .setExpiresIn(request.getExpiresIn())
                                 .setScope(request.getScope())
                                 // null if not set; addFormParams() no-op for null
-                                .setResource(request.getResource());
-                    });
+                                .setResource(request.getResource())
+                                .setAuthorizationDetails(request.getAuthorizationDetails()));
         }
         
     }

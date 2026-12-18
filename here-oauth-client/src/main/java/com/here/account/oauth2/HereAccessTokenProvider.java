@@ -28,7 +28,6 @@ import com.here.account.util.Clock;
 import com.here.account.util.JacksonSerializer;
 import com.here.account.util.Serializer;
 import com.here.account.util.SettableSystemClock;
-import org.apache.http.HttpHost;
 
 /**
  * An implementation that provides HERE Access Tokens, by accessing HERE Account 
@@ -286,9 +285,7 @@ public class HereAccessTokenProvider implements AccessTokenSupplier, Closeable, 
         this.httpProvider = httpProvider;
         this.doCloseHttpProvider = doCloseHttpProvider;
         this.tokenEndpoint = HereAccount.getTokenEndpoint(httpProvider, credentials, this.serializer, retryPolicy);
-        this.accessTokenRequestSupplier = () -> {
-            return credentials.getNewAccessTokenRequest();
-        };
+        this.accessTokenRequestSupplier = credentials::getNewAccessTokenRequest;
         if (alwaysRequestNewToken) {
             // always request a new token
             this.fresh = null;

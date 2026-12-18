@@ -57,6 +57,12 @@ public class FromRunAsIdFileProvider
         this(clock, FILE_ACCESS_TOKEN_ENDPOINT_URL);
     }
     
+    /**
+     * Creates a provider that reads tokens from a file URL.
+     *
+     * @param clock the clock used by the provider
+     * @param tokenUrl a file URL, such as {@code file.toURI().toString()}
+     */
     public FromRunAsIdFileProvider(Clock clock, String tokenUrl) {
         super(clock);
         this.tokenUrl = tokenUrl;

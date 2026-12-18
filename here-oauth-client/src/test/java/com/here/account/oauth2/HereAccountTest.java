@@ -23,7 +23,6 @@ import com.here.account.http.HttpException;
 import com.here.account.http.HttpProvider;
 import com.here.account.http.HttpProvider.HttpResponse;
 import com.here.account.identity.bo.IdentityTokenRequest;
-import com.here.account.oauth2.retry.NoRetryPolicy;
 import com.here.account.util.Clock;
 import com.here.account.util.JacksonSerializer;
 import com.here.account.util.SettableSystemClock;
@@ -40,8 +39,7 @@ import java.util.concurrent.ScheduledExecutorService;
 
 import static org.hamcrest.CoreMatchers.instanceOf;
 import static org.junit.Assert.*;
-
-import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.*;
 
 public class HereAccountTest extends AbstractCredentialTezt {
     
@@ -267,18 +265,18 @@ public class HereAccountTest extends AbstractCredentialTezt {
 
     @Test(expected = NullPointerException.class)
     public void test_getTokenEndpoint_null_clientAuthorizationRequestProvider() {
-        HttpProvider mockHttpProvider = Mockito.mock(HttpProvider.class);
+        HttpProvider mockHttpProvider = mock(HttpProvider.class);
         HereAccount.getTokenEndpoint(mockHttpProvider, null);
     }
 
     @Test(expected = NullPointerException.class)
     public void test_getTokenEndpoint_null_url() {
-        HttpProvider mockHttpProvider = Mockito.mock(HttpProvider.class);
+        HttpProvider mockHttpProvider = mock(HttpProvider.class);
         ClientAuthorizationRequestProvider mockClientAuthorizationRequestProvider =
-                Mockito.mock(ClientAuthorizationRequestProvider.class);
-        Mockito.doReturn(null)
+                mock(ClientAuthorizationRequestProvider.class);
+        doReturn(null)
                 .when(mockClientAuthorizationRequestProvider).getTokenEndpointUrl();
-        Mockito.doReturn(HttpConstants.HttpMethods.POST)
+        doReturn(HttpConstants.HttpMethods.POST)
                 .when(mockClientAuthorizationRequestProvider).getHttpMethod();
 
         TokenEndpoint tokenEndpoint = HereAccount.getTokenEndpoint(mockHttpProvider, mockClientAuthorizationRequestProvider);
@@ -291,7 +289,7 @@ public class HereAccountTest extends AbstractCredentialTezt {
 
     @Test
     public void test_handleFixableErrors_timestampResponseError() throws IOException, HttpException {
-        HttpProvider mockHttpProvider = Mockito.mock(HttpProvider.class);
+        HttpProvider mockHttpProvider = mock(HttpProvider.class);
 
         int statusCode = 401;
         String error = "foo";
@@ -313,15 +311,15 @@ public class HereAccountTest extends AbstractCredentialTezt {
 
         int timestampStatusCode = 404;
         Integer timestampErrorCode = 40404;
-        HttpResponse timestampHttpResponse = Mockito.mock(HttpResponse.class);
+        HttpResponse timestampHttpResponse = mock(HttpResponse.class);
         String timestampResponseBody = "{\"errorCode\":" + timestampErrorCode + "}";
         byte[] timestampBytes = timestampResponseBody.getBytes(StandardCharsets.UTF_8);
 
-        Mockito.doReturn(timestampStatusCode)
+        doReturn(timestampStatusCode)
                 .when(timestampHttpResponse).getStatusCode();
-        Mockito.doReturn(((long) timestampBytes.length))
+        doReturn(((long) timestampBytes.length))
                 .when(timestampHttpResponse).getContentLength();
-        Mockito.doReturn(new ByteArrayInputStream(timestampBytes))
+        doReturn(new ByteArrayInputStream(timestampBytes))
                 .when(timestampHttpResponse).getResponseBody();
 
         /*ErrorResponse timestampErrorResponse = new ErrorResponse(
@@ -333,15 +331,15 @@ public class HereAccountTest extends AbstractCredentialTezt {
                 message
         );*/
 
-        Mockito.when(mockHttpProvider.execute(Mockito.any(HttpProvider.HttpRequest.class)))
+        when(mockHttpProvider.execute(Mockito.any(HttpProvider.HttpRequest.class)))
                 .thenThrow(toBeThrown)
                 .thenReturn(timestampHttpResponse);
 
         ClientAuthorizationRequestProvider mockClientAuthorizationRequestProvider =
-                Mockito.mock(ClientAuthorizationRequestProvider.class);
-        Mockito.doReturn("https://www.example.com/oauth2/token")
+                mock(ClientAuthorizationRequestProvider.class);
+        doReturn("https://www.example.com/oauth2/token")
                 .when(mockClientAuthorizationRequestProvider).getTokenEndpointUrl();
-        Mockito.doReturn(HttpConstants.HttpMethods.POST)
+        doReturn(HttpConstants.HttpMethods.POST)
                 .when(mockClientAuthorizationRequestProvider).getHttpMethod();
 
 
@@ -358,7 +356,7 @@ public class HereAccountTest extends AbstractCredentialTezt {
             verifyExpected(e, 401, 401204);
         }
 
-        Mockito.verify(mockHttpProvider, times(2))
+        verify(mockHttpProvider, times(2))
                 .execute(Mockito.any(HttpProvider.HttpRequest.class));
     }
 
@@ -375,7 +373,7 @@ public class HereAccountTest extends AbstractCredentialTezt {
 
     @Test
     public void test_defaultScope_overridden() throws IOException, HttpException {
-        HttpProvider mockHttpProvider = Mockito.mock(HttpProvider.class);
+        HttpProvider mockHttpProvider = mock(HttpProvider.class);
         //HttpProvider spy = Mockito.spy(mockHttpProvider);
 
         ClientCredentialsProvider credentials = new ClientCredentialsProvider() {
@@ -410,14 +408,14 @@ public class HereAccountTest extends AbstractCredentialTezt {
             }
         };
 
-        HttpProvider.HttpResponse mockHttpResponse = Mockito.mock(HttpProvider.HttpResponse.class);
+        HttpProvider.HttpResponse mockHttpResponse = mock(HttpProvider.HttpResponse.class);
         InputStream inputStream = new ByteArrayInputStream("{}".getBytes(StandardCharsets.UTF_8));
-        Mockito.doReturn(200)
+        doReturn(200)
                 .when(mockHttpResponse).getStatusCode();
-        Mockito.doReturn(inputStream)
+        doReturn(inputStream)
                 .when(mockHttpResponse).getResponseBody();
 
-        Mockito.doReturn(mockHttpResponse)
+        doReturn(mockHttpResponse)
                 .when(mockHttpProvider).execute(Mockito.any(HttpProvider.HttpRequest.class));
 
         TokenEndpoint tokenEndpoint = HereAccount.getTokenEndpoint(
@@ -438,38 +436,38 @@ public class HereAccountTest extends AbstractCredentialTezt {
         httpRequest = httpProvider.getRequest(
                 clientAuthorizer, method, url, authorizationRequest.toFormParams());
                 */
-        Mockito.verify(mockHttpProvider, times(1))
+        verify(mockHttpProvider, times(1))
                 .getRequest(Mockito.any(HttpProvider.HttpRequestAuthorizer.class), Mockito.anyString(), Mockito.anyString(),
                         Mockito.eq(expectedMap));
     }
 
     @Test
     public void test_handleFixableErrors_401204_twice() throws IOException, HttpException {
-        HttpProvider mockHttpProvider = Mockito.mock(HttpProvider.class);
+        HttpProvider mockHttpProvider = mock(HttpProvider.class);
 
-        HttpResponse timestampHttpResponse = Mockito.mock(HttpResponse.class);
+        HttpResponse timestampHttpResponse = mock(HttpResponse.class);
         String timestampResponseBody = "{\"timestamp\":123}";
         byte[] timestampBytes = timestampResponseBody.getBytes(StandardCharsets.UTF_8);
 
-        Mockito.doReturn(200)
+        doReturn(200)
                 .when(timestampHttpResponse).getStatusCode();
-        Mockito.doReturn(((long) timestampBytes.length))
+        doReturn(((long) timestampBytes.length))
                 .when(timestampHttpResponse).getContentLength();
-        Mockito.doReturn(new ByteArrayInputStream(timestampBytes))
+        doReturn(new ByteArrayInputStream(timestampBytes))
                 .when(timestampHttpResponse).getResponseBody();
 
 
-        HttpResponse tokenHttpResponse = Mockito.mock(HttpResponse.class);
-        String expectedAccessToken = "abc."+UUID.randomUUID().toString()+".xyz";
+        HttpResponse tokenHttpResponse = mock(HttpResponse.class);
+        String expectedAccessToken = "abc." + UUID.randomUUID() + ".xyz";
         String expectedScope = "hrn:here:authorization::rlm0000:project/my-project-0000";
         String responseBody = getResponseBody(expectedAccessToken, expectedScope);
         byte[] bytes = responseBody.getBytes(StandardCharsets.UTF_8);
 
-        Mockito.doReturn(200)
+        doReturn(200)
                 .when(tokenHttpResponse).getStatusCode();
-        Mockito.doReturn(((long) bytes.length))
+        doReturn(((long) bytes.length))
                 .when(tokenHttpResponse).getContentLength();
-        Mockito.doReturn(new ByteArrayInputStream(bytes))
+        doReturn(new ByteArrayInputStream(bytes))
                 .when(tokenHttpResponse).getResponseBody();
 
         int statusCode = 401;
@@ -490,7 +488,7 @@ public class HereAccountTest extends AbstractCredentialTezt {
 
         AccessTokenException toBeThrown = new AccessTokenException( statusCode, errorResponse);
 
-        Mockito.when(mockHttpProvider.execute(Mockito.any(HttpProvider.HttpRequest.class)))
+        when(mockHttpProvider.execute(Mockito.any(HttpProvider.HttpRequest.class)))
                 .thenThrow(toBeThrown)
                 .thenReturn(timestampHttpResponse)
                 .thenThrow(toBeThrown);
@@ -500,10 +498,10 @@ public class HereAccountTest extends AbstractCredentialTezt {
         /*Mockito.doReturn(httpResponse)
                 .when(mockHttpProvider).execute(Mockito.any(HttpProvider.HttpRequest.class));*/
         ClientAuthorizationRequestProvider mockClientAuthorizationRequestProvider =
-                Mockito.mock(ClientAuthorizationRequestProvider.class);
-        Mockito.doReturn("https://www.example.com/oauth2/token")
+                mock(ClientAuthorizationRequestProvider.class);
+        doReturn("https://www.example.com/oauth2/token")
                 .when(mockClientAuthorizationRequestProvider).getTokenEndpointUrl();
-        Mockito.doReturn(HttpConstants.HttpMethods.POST)
+        doReturn(HttpConstants.HttpMethods.POST)
                 .when(mockClientAuthorizationRequestProvider).getHttpMethod();
 
 
@@ -518,38 +516,38 @@ public class HereAccountTest extends AbstractCredentialTezt {
             verifyExpected(e, 401, 401204);
         }
 
-        Mockito.verify(mockHttpProvider, times(3))
+        verify(mockHttpProvider, times(3))
                 .execute(Mockito.any(HttpProvider.HttpRequest.class));
     }
 
 
     @Test
     public void test_handleFixableErrors() throws IOException, HttpException {
-        HttpProvider mockHttpProvider = Mockito.mock(HttpProvider.class);
+        HttpProvider mockHttpProvider = mock(HttpProvider.class);
 
-        HttpResponse timestampHttpResponse = Mockito.mock(HttpResponse.class);
+        HttpResponse timestampHttpResponse = mock(HttpResponse.class);
         String timestampResponseBody = "{\"timestamp\":123}";
         byte[] timestampBytes = timestampResponseBody.getBytes(StandardCharsets.UTF_8);
 
-        Mockito.doReturn(200)
+        doReturn(200)
                 .when(timestampHttpResponse).getStatusCode();
-        Mockito.doReturn(((long) timestampBytes.length))
+        doReturn(((long) timestampBytes.length))
                 .when(timestampHttpResponse).getContentLength();
-        Mockito.doReturn(new ByteArrayInputStream(timestampBytes))
+        doReturn(new ByteArrayInputStream(timestampBytes))
                 .when(timestampHttpResponse).getResponseBody();
 
 
-        HttpResponse tokenHttpResponse = Mockito.mock(HttpResponse.class);
-        String expectedAccessToken = "abc."+UUID.randomUUID().toString()+".xyz";
+        HttpResponse tokenHttpResponse = mock(HttpResponse.class);
+        String expectedAccessToken = "abc." + UUID.randomUUID() + ".xyz";
         String expectedScope = "hrn:here:authorization::rlm0000:project/my-project-0000";
         String responseBody = getResponseBody(expectedAccessToken, expectedScope);
         byte[] bytes = responseBody.getBytes(StandardCharsets.UTF_8);
 
-        Mockito.doReturn(200)
+        doReturn(200)
                 .when(tokenHttpResponse).getStatusCode();
-        Mockito.doReturn(((long) bytes.length))
+        doReturn(((long) bytes.length))
                 .when(tokenHttpResponse).getContentLength();
-        Mockito.doReturn(new ByteArrayInputStream(bytes))
+        doReturn(new ByteArrayInputStream(bytes))
                 .when(tokenHttpResponse).getResponseBody();
 
         int statusCode = 401;
@@ -570,7 +568,7 @@ public class HereAccountTest extends AbstractCredentialTezt {
 
         AccessTokenException toBeThrown = new AccessTokenException( statusCode, errorResponse);
 
-        Mockito.when(mockHttpProvider.execute(Mockito.any(HttpProvider.HttpRequest.class)))
+        when(mockHttpProvider.execute(Mockito.any(HttpProvider.HttpRequest.class)))
                 .thenThrow(toBeThrown)
                 .thenReturn(timestampHttpResponse)
                 .thenReturn(tokenHttpResponse);
@@ -580,10 +578,10 @@ public class HereAccountTest extends AbstractCredentialTezt {
         /*Mockito.doReturn(httpResponse)
                 .when(mockHttpProvider).execute(Mockito.any(HttpProvider.HttpRequest.class));*/
         ClientAuthorizationRequestProvider mockClientAuthorizationRequestProvider =
-                Mockito.mock(ClientAuthorizationRequestProvider.class);
-        Mockito.doReturn("https://www.example.com/oauth2/token")
+                mock(ClientAuthorizationRequestProvider.class);
+        doReturn("https://www.example.com/oauth2/token")
                 .when(mockClientAuthorizationRequestProvider).getTokenEndpointUrl();
-        Mockito.doReturn(HttpConstants.HttpMethods.POST)
+        doReturn(HttpConstants.HttpMethods.POST)
                 .when(mockClientAuthorizationRequestProvider).getHttpMethod();
 
 
@@ -601,16 +599,16 @@ public class HereAccountTest extends AbstractCredentialTezt {
         assertTrue("expected scope " + expectedScope + ", actual " + scope,
                 expectedScope.equals(scope));
 
-        Mockito.verify(mockHttpProvider, times(3))
+        verify(mockHttpProvider, times(3))
                 .execute(Mockito.any(HttpProvider.HttpRequest.class));
     }
 
 
     @Test
     public void test_requestTokenFromFile() throws IOException {
-        HttpProvider mockHttpProvider = Mockito.mock(HttpProvider.class);
+        HttpProvider mockHttpProvider = mock(HttpProvider.class);
         ClientAuthorizationRequestProvider mockClientAuthorizationRequestProvider =
-                Mockito.mock(ClientAuthorizationRequestProvider.class);
+                mock(ClientAuthorizationRequestProvider.class);
 
         //  Mockito.doReturn(myAuthorizer).when(mockProvider).getClientAuthorizer();
 
@@ -620,7 +618,7 @@ public class HereAccountTest extends AbstractCredentialTezt {
             final String expectedScope = "hrn:here:authorization::rlm0000:project/my-project-0000";
             writeToFile(file, getResponseBody(expectedAccessToken, expectedScope));
 
-            Mockito.doReturn("file://" + file.getAbsolutePath())
+            doReturn(file.toURI().toString())
                     .when(mockClientAuthorizationRequestProvider).getTokenEndpointUrl();
 
             TokenEndpoint tokenEndpoint = HereAccount.getTokenEndpoint(mockHttpProvider,
@@ -642,16 +640,16 @@ public class HereAccountTest extends AbstractCredentialTezt {
 
     @Test
     public void test_requestTokenNoScopeFromFile() throws IOException {
-        HttpProvider mockHttpProvider = Mockito.mock(HttpProvider.class);
+        HttpProvider mockHttpProvider = mock(HttpProvider.class);
         ClientAuthorizationRequestProvider mockClientAuthorizationRequestProvider =
-                Mockito.mock(ClientAuthorizationRequestProvider.class);
+                mock(ClientAuthorizationRequestProvider.class);
 
         File file = File.createTempFile(UUID.randomUUID().toString(), ".tmp");
         try {
             final String expectedAccessToken = "ey23.45";
             writeToFile(file, getResponseBody(expectedAccessToken, null));
 
-            Mockito.doReturn("file://" + file.getAbsolutePath())
+            doReturn(file.toURI().toString())
                     .when(mockClientAuthorizationRequestProvider).getTokenEndpointUrl();
 
             TokenEndpoint tokenEndpoint = HereAccount.getTokenEndpoint(mockHttpProvider,
@@ -682,9 +680,9 @@ public class HereAccountTest extends AbstractCredentialTezt {
 
     @Test(expected = RequestExecutionException.class)
     public void test_requestTokenFromFile_ioTrouble() throws IOException {
-        HttpProvider mockHttpProvider = Mockito.mock(HttpProvider.class);
+        HttpProvider mockHttpProvider = mock(HttpProvider.class);
         ClientAuthorizationRequestProvider mockClientAuthorizationRequestProvider =
-                Mockito.mock(ClientAuthorizationRequestProvider.class);
+                mock(ClientAuthorizationRequestProvider.class);
 
         //  Mockito.doReturn(myAuthorizer).when(mockProvider).getClientAuthorizer();
 
@@ -693,7 +691,7 @@ public class HereAccountTest extends AbstractCredentialTezt {
             final String expectedAccessToken = "ey23.45";
             writeToFile(file, "{\"access_token\":\""+expectedAccessToken+"\"}");
 
-            Mockito.doReturn("file://" + file.getAbsolutePath())
+            doReturn(file.toURI().toString())
                     .when(mockClientAuthorizationRequestProvider).getTokenEndpointUrl();
 
             TokenEndpoint tokenEndpoint = HereAccount.getTokenEndpoint(mockHttpProvider,
@@ -794,8 +792,8 @@ public class HereAccountTest extends AbstractCredentialTezt {
      * Build a mock HttpProvider that always returns the provided response body.
      */
     private HttpProvider mockHttpProvider(HttpResponse... responses) throws Exception {
-        HttpProvider mock = Mockito.mock(HttpProvider.class);
-        OngoingStubbing<HttpResponse> stub = Mockito.when(mock.execute(Mockito.any()));
+        HttpProvider mock = mock(HttpProvider.class);
+        OngoingStubbing<HttpResponse> stub = when(mock.execute(Mockito.any()));
         for (HttpResponse response : responses) {
             stub = stub.thenReturn(response);
         }
@@ -807,14 +805,14 @@ public class HereAccountTest extends AbstractCredentialTezt {
      * attempting to execute the http request.
      */
     private HttpProvider mockThrowingHttpProvider(final Throwable throwable) throws Exception {
-        HttpProvider mock = Mockito.mock(HttpProvider.class);
-        Mockito.when(mock.execute(Mockito.any())).thenThrow(throwable);
+        HttpProvider mock = mock(HttpProvider.class);
+        when(mock.execute(Mockito.any())).thenThrow(throwable);
         return mock;
     }
 
     @Test
     public void testGetFreshTokenVerifyUserSpecifiedExpiration() throws Exception {
-        HttpProvider mockHttpProvider = Mockito.mock(HttpProvider.class);
+        HttpProvider mockHttpProvider = mock(HttpProvider.class);
         String body = "{\"access_token\":\"my-token\",\"expires_in\":50}";
         final HttpProvider.HttpResponse mockHttpResponse = new HttpProvider.HttpResponse() {
 
@@ -841,7 +839,7 @@ public class HereAccountTest extends AbstractCredentialTezt {
                 return new ByteArrayInputStream(bytes);
             }
         };
-        Mockito.when(mockHttpProvider.execute(Mockito.any())).thenReturn(mockHttpResponse);
+        when(mockHttpProvider.execute(Mockito.any())).thenReturn(mockHttpResponse);
 
         TokenEndpoint tokenEndpoint = HereAccount.getTokenEndpoint(
                 mockHttpProvider,
@@ -860,12 +858,12 @@ public class HereAccountTest extends AbstractCredentialTezt {
     
     @Test(expected = NullPointerException.class)
     public void test_getTokenEndpoint_old_null_url() {
-        HttpProvider mockHttpProvider = Mockito.mock(HttpProvider.class);
+        HttpProvider mockHttpProvider = mock(HttpProvider.class);
         ClientCredentialsProvider mockClientCredentialsProvider =
-                Mockito.mock(ClientCredentialsProvider.class);
-        Mockito.doReturn(null)
+                mock(ClientCredentialsProvider.class);
+        doReturn(null)
                 .when(mockClientCredentialsProvider).getTokenEndpointUrl();
-        Mockito.doReturn(HttpConstants.HttpMethods.POST)
+        doReturn(HttpConstants.HttpMethods.POST)
                 .when(mockClientCredentialsProvider).getHttpMethod();
 
         TokenEndpoint tokenEndpoint = HereAccount.getTokenEndpoint(mockHttpProvider, mockClientCredentialsProvider);
@@ -878,15 +876,15 @@ public class HereAccountTest extends AbstractCredentialTezt {
     
     @Test(expected = NullPointerException.class)
     public void test_getTokenEndpoint_old_non_null_clock() {
-        HttpProvider mockHttpProvider = Mockito.mock(HttpProvider.class);
+        HttpProvider mockHttpProvider = mock(HttpProvider.class);
         ClientCredentialsProvider mockClientCredentialsProvider =
-                Mockito.mock(ClientCredentialsProvider.class);
-        Mockito.doReturn(null)
+                mock(ClientCredentialsProvider.class);
+        doReturn(null)
                 .when(mockClientCredentialsProvider).getTokenEndpointUrl();
-        Mockito.doReturn(HttpConstants.HttpMethods.POST)
+        doReturn(HttpConstants.HttpMethods.POST)
                 .when(mockClientCredentialsProvider).getHttpMethod();
         Clock myClock = Clock.SYSTEM;
-        Mockito.doReturn(myClock).when(mockClientCredentialsProvider).getClock();
+        doReturn(myClock).when(mockClientCredentialsProvider).getClock();
 
         TokenEndpoint tokenEndpoint = HereAccount.getTokenEndpoint(mockHttpProvider, mockClientCredentialsProvider);
         assertTrue("tokenEndpoint was null", null != tokenEndpoint);
@@ -903,7 +901,7 @@ public class HereAccountTest extends AbstractCredentialTezt {
         String correlationIdKey = "X-Correlation-ID";
         final String correlationId = "abc123";
 
-        HttpProvider mockHttpProvider = Mockito.mock(HttpProvider.class
+        HttpProvider mockHttpProvider = mock(HttpProvider.class
 //                , Mockito
 //                        .withSettings()
 //                        .name("mockHttpProvider")
@@ -935,30 +933,30 @@ public class HereAccountTest extends AbstractCredentialTezt {
                 return new ByteArrayInputStream(bytes);
             }
         };
-        Mockito.when(mockHttpProvider.execute(Mockito.any())).thenReturn(mockHttpResponse);
+        when(mockHttpProvider.execute(Mockito.any())).thenReturn(mockHttpResponse);
 
         OAuth1Signer mockOauth1Signer = new OAuth1Signer(accessKeyId, accessKeySecret);
 
-        ClientCredentialsProvider mockClientCredentialsProvider = Mockito.mock(ClientCredentialsProvider.class
+        ClientCredentialsProvider mockClientCredentialsProvider = mock(ClientCredentialsProvider.class
 //                , Mockito
 //                        .withSettings()
 //                        .name("mockClientCredentialsProvider")
 //                        .verboseLogging()
         );
-        Mockito.doReturn("https://www.example.com/oauth2/token")
+        doReturn("https://www.example.com/oauth2/token")
                 .when(mockClientCredentialsProvider).getTokenEndpointUrl();
-        Mockito.doReturn(mockOauth1Signer)
+        doReturn(mockOauth1Signer)
                 .when(mockClientCredentialsProvider).getClientAuthorizer();
-        Mockito.doReturn(HttpConstants.HttpMethods.POST)
+        doReturn(HttpConstants.HttpMethods.POST)
                 .when(mockClientCredentialsProvider).getHttpMethod();
 
-        HttpProvider.HttpRequest mockHttpRequest = Mockito.mock(HttpProvider.HttpRequest.class
+        HttpProvider.HttpRequest mockHttpRequest = mock(HttpProvider.HttpRequest.class
 //                , Mockito
 //                        .withSettings()
 //                        .name("mockHttpRequest")
 //                        .verboseLogging()
         );
-        Mockito.when(mockHttpProvider.getRequest(Mockito.any(HttpProvider.HttpRequestAuthorizer.class),
+        when(mockHttpProvider.getRequest(Mockito.any(HttpProvider.HttpRequestAuthorizer.class),
                 Mockito.anyString(), Mockito.anyString(), Mockito.any(Map.class))).thenReturn(mockHttpRequest);
 
         TokenEndpoint tokenEndpoint = HereAccount.getTokenEndpoint(mockHttpProvider, mockClientCredentialsProvider);
@@ -976,9 +974,9 @@ public class HereAccountTest extends AbstractCredentialTezt {
         correlationId.equals(actualCorrelationId));
 
         // verify the expected values added to the request header
-        Mockito.verify(mockHttpRequest, times(2)).addHeader(Mockito.anyString(), Mockito.anyString());
-        Mockito.verify(mockHttpRequest, times(1)).addHeader(testKey, testValue);
-        Mockito.verify(mockHttpRequest, times(1)).addHeader(correlationIdKey, correlationId);
+        verify(mockHttpRequest, times(2)).addHeader(Mockito.anyString(), Mockito.anyString());
+        verify(mockHttpRequest, times(1)).addHeader(testKey, testValue);
+        verify(mockHttpRequest, times(1)).addHeader(correlationIdKey, correlationId);
     }
 
     @Test
@@ -986,7 +984,7 @@ public class HereAccountTest extends AbstractCredentialTezt {
         String correlationIdKey = "X-Correlation-ID";
         String correlationId = "fooBarBaz";
 
-        HttpProvider mockHttpProvider = Mockito.mock(HttpProvider.class
+        HttpProvider mockHttpProvider = mock(HttpProvider.class
 //                , Mockito
 //                        .withSettings()
 //                        .name("mockHttpProvider")
@@ -1018,37 +1016,37 @@ public class HereAccountTest extends AbstractCredentialTezt {
                 return new ByteArrayInputStream(bytes);
             }
         };
-        Mockito.when(mockHttpProvider.execute(Mockito.any())).thenReturn(mockHttpResponse);
+        when(mockHttpProvider.execute(Mockito.any())).thenReturn(mockHttpResponse);
 
         OAuth1Signer mockOauth1Signer = new OAuth1Signer(accessKeyId, accessKeySecret);
 
-        ClientCredentialsProvider mockClientCredentialsProvider = Mockito.mock(ClientCredentialsProvider.class
+        ClientCredentialsProvider mockClientCredentialsProvider = mock(ClientCredentialsProvider.class
 //                , Mockito
 //                        .withSettings()
 //                        .name("mockClientCredentialsProvider")
 //                        .verboseLogging()
         );
-        Mockito.doReturn("https://www.example.com/oauth2/token")
+        doReturn("https://www.example.com/oauth2/token")
                 .when(mockClientCredentialsProvider).getTokenEndpointUrl();
-        Mockito.doReturn(mockOauth1Signer)
+        doReturn(mockOauth1Signer)
                 .when(mockClientCredentialsProvider).getClientAuthorizer();
-        Mockito.doReturn(HttpConstants.HttpMethods.POST)
+        doReturn(HttpConstants.HttpMethods.POST)
                 .when(mockClientCredentialsProvider).getHttpMethod();
 
-        HttpProvider.HttpRequest mockHttpRequest = Mockito.mock(HttpProvider.HttpRequest.class
+        HttpProvider.HttpRequest mockHttpRequest = mock(HttpProvider.HttpRequest.class
 //                , Mockito
 //                        .withSettings()
 //                        .name("mockHttpRequest")
 //                        .verboseLogging()
         );
-        Mockito.when(mockHttpProvider.getRequest(Mockito.any(HttpProvider.HttpRequestAuthorizer.class),
+        when(mockHttpProvider.getRequest(Mockito.any(HttpProvider.HttpRequestAuthorizer.class),
                 Mockito.anyString(), Mockito.anyString(), Mockito.any(Map.class))).thenReturn(mockHttpRequest);
 
         TokenEndpoint tokenEndpoint = HereAccount.getTokenEndpoint(mockHttpProvider, mockClientCredentialsProvider);
 
         AccessTokenRequest accessTokenRequest = new ClientCredentialsGrantRequest();
         accessTokenRequest.setCorrelationId(correlationId);
-        accessTokenRequest.setExpiresIn(1L);    // no need for a long lived token
+        accessTokenRequest.setExpiresIn(1L);    // no need for a long-lived token
 
         AccessTokenResponse response = tokenEndpoint.requestToken(accessTokenRequest);
         assertTrue("response was null", null != response);
@@ -1057,8 +1055,8 @@ public class HereAccountTest extends AbstractCredentialTezt {
         correlationId.equals(actualCorrelationId));
 
         // verify the expected value added to the request header
-        Mockito.verify(mockHttpRequest, times(1)).addHeader(Mockito.anyString(), Mockito.anyString());
-        Mockito.verify(mockHttpRequest, times(1)).addHeader(correlationIdKey, correlationId);
+        verify(mockHttpRequest, times(1)).addHeader(Mockito.anyString(), Mockito.anyString());
+        verify(mockHttpRequest, times(1)).addHeader(correlationIdKey, correlationId);
     }
 
     @Test
@@ -1079,7 +1077,7 @@ public class HereAccountTest extends AbstractCredentialTezt {
 
     @Test
     public void testRequestAutoRefreshingToken_propagatesResource() throws Exception {
-        HttpProvider mockHttpProvider = Mockito.mock(HttpProvider.class);
+        HttpProvider mockHttpProvider = mock(HttpProvider.class);
         final String body = "{\"access_token\":\"my-token\",\"expires_in\":300}";
         final HttpProvider.HttpResponse mockHttpResponse = new HttpProvider.HttpResponse() {
             @Override public int getStatusCode() { return 200; }
@@ -1089,10 +1087,10 @@ public class HereAccountTest extends AbstractCredentialTezt {
                 return new ByteArrayInputStream(body.getBytes(StandardCharsets.UTF_8));
             }
         };
-        Mockito.when(mockHttpProvider.execute(Mockito.any())).thenReturn(mockHttpResponse);
+        when(mockHttpProvider.execute(Mockito.any())).thenReturn(mockHttpResponse);
 
         final List<Map<String, List<String>>> capturedParams = new ArrayList<Map<String, List<String>>>();
-        Mockito.when(mockHttpProvider.getRequest(
+        when(mockHttpProvider.getRequest(
                 Mockito.any(HttpProvider.HttpRequestAuthorizer.class),
                 Mockito.anyString(), Mockito.anyString(),
                 Mockito.any(Map.class)))
@@ -1100,7 +1098,7 @@ public class HereAccountTest extends AbstractCredentialTezt {
                     @Override
                     public HttpProvider.HttpRequest answer(org.mockito.invocation.InvocationOnMock inv) {
                         capturedParams.add((Map<String, List<String>>) inv.getArguments()[3]);
-                        return Mockito.mock(HttpProvider.HttpRequest.class);
+                        return mock(HttpProvider.HttpRequest.class);
                     }
                 });
 
@@ -1118,5 +1116,43 @@ public class HereAccountTest extends AbstractCredentialTezt {
         assertFalse("no requests were captured", capturedParams.isEmpty());
         List<String> actualResource = capturedParams.get(0).get("resource");
         assertEquals("resource not propagated to auto-refresh request", resources, actualResource);
+    }
+
+    @Test
+    public void testRequestAutoRefreshingToken_propagatesAuthorizationDetails() throws Exception {
+        HttpProvider httpProvider = mock(HttpProvider.class);
+        HttpProvider.HttpResponse response = mock(HttpProvider.HttpResponse.class);
+        when(response.getStatusCode()).thenReturn(200);
+        when(response.getResponseBody()).thenAnswer(invocation ->
+                new ByteArrayInputStream("{\"access_token\":\"token\",\"expires_in\":3600}"
+                        .getBytes(StandardCharsets.UTF_8)));
+        when(httpProvider.execute(Mockito.any())).thenReturn(response);
+        HttpProvider.HttpRequest requestMock = mock(HttpProvider.HttpRequest.class);
+        when(httpProvider.getRequest(Mockito.any(HttpProvider.HttpRequestAuthorizer.class),
+                Mockito.anyString(), Mockito.anyString(), Mockito.<Map<String, List<String>>>any()))
+                .thenReturn(requestMock);
+
+        Clock clock = mock(Clock.class);
+        ClientAuthorizationRequestProvider credentials = mock(ClientAuthorizationRequestProvider.class);
+        when(credentials.getClock()).thenReturn(clock);
+        when(credentials.getTokenEndpointUrl()).thenReturn("https://example.com/oauth2/token");
+        when(credentials.getHttpMethod()).thenReturn(HttpConstants.HttpMethods.POST);
+        when(credentials.getClientAuthorizer()).thenReturn(new NoAuthorizer());
+        TokenEndpoint endpoint = HereAccount.getTokenEndpoint(httpProvider, credentials);
+        ClientCredentialsGrantRequest request = new ClientCredentialsGrantRequest().setAuthorizationDetails(
+                Collections.singletonList(new AuthorizationDetailRequest().setType("decision")
+                        .setServiceId("data").setAction("read")
+                        .setResource("hrn:here:cda:us-east-1:my:dataset").setForwardPolicyNames(true)));
+
+        try (Fresh<AccessTokenResponse> fresh = endpoint.requestAutoRefreshingToken(request)) {
+            assertEquals("token", fresh.get().getAccessToken());
+            org.mockito.ArgumentCaptor<Runnable> refresh = org.mockito.ArgumentCaptor.forClass(Runnable.class);
+            verify(clock).schedule(Mockito.any(), refresh.capture(), Mockito.anyLong());
+            refresh.getValue().run();
+            assertEquals("token", fresh.get().getAccessToken());
+        }
+        verify(httpProvider, times(2)).getRequest(Mockito.any(HttpProvider.HttpRequestAuthorizer.class),
+                Mockito.eq("POST"), Mockito.eq("https://example.com/oauth2/token"),
+                Mockito.eq(request.toFormParams()));
     }
 }
