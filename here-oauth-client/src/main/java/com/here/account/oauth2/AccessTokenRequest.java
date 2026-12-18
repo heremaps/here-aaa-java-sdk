@@ -145,7 +145,10 @@ public abstract class AccessTokenRequest implements OlpHttpMessage {
      *  or
      * hrn:here:authorization::rlm0000:project/my-project-0000
      * A projectHRN for a Project-scoped token
-     * 
+     *  or
+     * hlr:geocode hlr:calculate-route
+     * Service scopes separated by spaces
+     *
      * @return the scope
      */
     public String getScope() {
@@ -156,7 +159,7 @@ public abstract class AccessTokenRequest implements OlpHttpMessage {
      * Set the scope for the token request.  See also 
      * <a href="http://openid.net/specs/openid-connect-core-1_0.html#ScopeClaims">
      * Requesting Claims using Scope Values</a>.
-     * 
+     *
      * <p>
      * The example values are "openid
      * sdp:GROUP-6bb1bfd9-8bdc-46c2-85cd-754068aa9497,
@@ -164,7 +167,10 @@ public abstract class AccessTokenRequest implements OlpHttpMessage {
      *  or
      * hrn:here:authorization::rlm0000:project/my-project-0000
      * A projectHRN for a Project-scoped token
-     * 
+     *  or
+     * hlr:geocode hlr:calculate-route
+     * Service scopes separated by spaces
+     *
      * @param scope the scope to set
      * @return  this
      */
